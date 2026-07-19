@@ -1,0 +1,33 @@
+# Dependencies
+node_modules/
+**/node_modules/
+package-lock.json
+
+# Local Environment Variables
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+**/.env
+
+# Build Outputs
+dist/
+**/dist/
+build/
+**/build/
+.next/
+
+# IDE and System Files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Database & Migrations (SQLite/etc. if any)
+*.db
+*.db-journal
+
+# File Uploads / Storage
+uploads/
+**/uploads/

@@ -1,0 +1,184 @@
+datasource db {
+  provider = "postgresql"
+}
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+enum Role {
+  CITIZEN
+  VILLAGE_OFFICER
+  DEPARTMENT_OFFICER
+  DISTRICT_OFFICER
+  STATE_ADMIN
+  SUPER_ADMIN
+}
+
+enum ComplaintStatus {
+  SUBMITTED
+  VERIFIED
+  ASSIGNED
+  PROCESSING
+  RESOLVED
+  CLOSED
+  REJECTED
+}
+
+enum NotificationChannel {
+  EMAIL
+  SMS
+  WHATSAPP
+  PUSH
+}
+
+enum NotificationStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+model User {
+  id           String        @id @default(uuid())
+  name         String
+  phone        String        @unique
+  email        String        @unique
+  aadhaar      String?       @unique
+  role         Role          @default(CITIZEN)
+  passwordHash String?
+  villageId    String?
+  village      Village?      @relation(fields: [villageId], references: [id])
+  departmentId String?
+  department   Department?   @relation(fields: [departmentId], references: [id])
+  status       String        @default("ACTIVE") // ACTIVE, SUSPENDED
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  activityLogs ActivityLog[]
+  statusLogs   ComplaintStatusLog[]
+}
+
+model Village {
+  id         String      @id @default(uuid())
+  name       String
+  district   String
+  state      String
+  population Int         @default(0)
+  users      User[]
+  complaints Complaint[]
+  createdAt  DateTime    @default(now())
+}
+
+model Department {
+  id          String      @id @default(uuid())
+  name        String      @unique
+  code        String      @unique // e.g. ROADS, ELECT, WATER, SANIT
+  description String?
+  users       User[]
+  complaints  Complaint[]
+  createdAt   DateTime    @default(now())
+}
+
+model Complaint {
+  id             String               @id @default(uuid())
+  citizenName    String
+  citizenPhone   String
+  citizenEmail   String
+  citizenAadhaar String?
+  
+  villageId      String
+  village        Village              @relation(fields: [villageId], references: [id])
+  
+  departmentId   String?
+  department     Department?          @relation(fields: [departmentId], references: [id])
+  
+  subject        String
+  description    String
+  category       String               // e.g. Roads, Electricity, Water
+  priority       String               // e.g. Low, Medium, High, Critical
+  incidentDate   DateTime
+  status         ComplaintStatus      @default(SUBMITTED)
+  
+  // Attachments URLs (Supabase Storage)
+  audioUrl       String?
+  imageUrl       String?
+  videoUrl       String?
+  pdfUrl         String?
+  
+  // GPS Coordinates
+  gpsLat         Float?
+  gpsLng         Float?
+  
+  // Linkages
+  isDuplicate    Boolean              @default(false)
+  duplicateOfId  String?
+  duplicateOf    Complaint?           @relation("DuplicateRelation", fields: [duplicateOfId], references: [id])
+  duplicates     Complaint[]          @relation("DuplicateRelation")
+  
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+
+  statusLogs     ComplaintStatusLog[]
+  aiAnalyses     AIAnalysis[]
+  notifications  NotificationLog[]
+  feedback       Feedback[]
+}
+
+model ComplaintStatusLog {
+  id          String          @id @default(uuid())
+  complaintId String
+  complaint   Complaint       @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+  status      ComplaintStatus
+  updatedById String?
+  updatedBy   User?           @relation(fields: [updatedById], references: [id])
+  comments    String?
+  evidenceUrl String?
+  createdAt   DateTime        @default(now())
+}
+
+model AIAnalysis {
+  id                String    @id @default(uuid())
+  complaintId       String
+  complaint         Complaint @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+  
+  sentiment         String    // Angry, Urgent, Neutral, Critical
+  urgencyScore      Int       // 0 to 100
+  categoryDetected  String
+  detectedLanguage  String
+  englishTranslation String
+  summaryLines      String    // 2-line summary
+  isBlurryOrFake    Boolean   @default(false)
+  ocrTextExtracted  String?
+  
+  createdAt         DateTime  @default(now())
+}
+
+model NotificationLog {
+  id          String              @id @default(uuid())
+  complaintId String?
+  complaint   Complaint?          @relation(fields: [complaintId], references: [id], onDelete: SetNull)
+  recipient   String
+  channel     NotificationChannel
+  status      NotificationStatus  @default(PENDING)
+  message     String
+  createdAt   DateTime            @default(now())
+}
+
+model ActivityLog {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  action    String
+  details   String?
+  ipAddress String?
+  createdAt DateTime @default(now())
+}
+
+model Feedback {
+  id          String    @id @default(uuid())
+  complaintId String
+  complaint   Complaint @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+  rating      Int       // 1 to 5
+  comments    String?
+  createdAt   DateTime  @default(now())
+}
