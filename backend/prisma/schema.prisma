@@ -14,6 +14,8 @@ enum Role {
   DISTRICT_OFFICER
   STATE_ADMIN
   SUPER_ADMIN
+  FIELD_EMPLOYEE
+  MINISTER
 }
 
 enum ComplaintStatus {
